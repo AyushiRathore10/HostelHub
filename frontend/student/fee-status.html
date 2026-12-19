@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - Fee Status</title>
+    <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Student Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html"  class="nav-item">📊 Dashboard</a>
+            <a href="my-room.html"    class="nav-item">🛏️ My Room</a>
+            <a href="fee-status.html" class="nav-item active">💳 Fee Status</a>
+            <a href="complaints.html" class="nav-item">📝 My Complaints</a>
+            <a href="../index.html"   class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>Fee Status</h1>
+                    <p>Your hostel fee records and payment history</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">🎓</span>
+                <span class="username" id="topbar-name">Student</span>
+            </div>
+        </header>
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">💰</div>
+                <div class="stat-info">
+                    <h3>Total Fees</h3>
+                    <p class="stat-number" id="stat-total">...</p>
+                    <span class="stat-subtext">All time</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div class="stat-info">
+                    <h3>Paid</h3>
+                    <p class="stat-number" id="stat-paid">...</p>
+                    <span class="stat-subtext text-success">Cleared</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">⏳</div>
+                <div class="stat-info">
+                    <h3>Pending</h3>
+                    <p class="stat-number" id="stat-pending">...</p>
+                    <span class="stat-subtext text-warning">Outstanding</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="table-section" style="margin-top:24px;">
+            <div class="section-header" style="padding:16px 20px;border-bottom:1px solid #e2e8f0;">
+                <h2>Fee Records</h2>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Receipt ID</th>
+                        <th>Amount</th>
+                        <th>Due Date</th>
+                        <th>Paid Date</th>
+                        <th>Payment Mode</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="fees-tbody">
+                    <tr><td colspan="6" style="text-align:center;padding:20px;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+    </main>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    const API = 'http://127.0.0.1:8000';
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+    if (hamburger) {
+        hamburger.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); });
+        overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+    }
+
+    if (!localStorage.getItem('userRole') || localStorage.getItem('userRole') !== 'student') {
+        window.location.href = '../index.html';
+    }
+    document.getElementById('topbar-name').textContent = localStorage.getItem('userName') || 'Student';
+
+    document.getElementById('logout-btn').addEventListener('click', e => {
+        e.preventDefault(); localStorage.clear(); window.location.href = '../index.html';
+    });
+
+    async function loadFees() {
+        const userId = localStorage.getItem('userId');
+        if (!userId) return;
+        try {
+            const res    = await fetch(`${API}/fees/`);
+            const data   = await res.json();
+            const myFees = data.filter(f => f.student_id == userId);
+
+            // Cards calculate karo
+            const totalAmt   = myFees.reduce((s, f) => s + Number(f.amount), 0);
+            const paidAmt    = myFees.filter(f => f.status === 'Paid').reduce((s, f) => s + Number(f.amount), 0);
+            const pendingAmt = myFees.filter(f => f.status === 'Unpaid').reduce((s, f) => s + Number(f.amount), 0); // Unpaid — backend ka status
+
+            document.getElementById('stat-total').textContent   = '₹' + Number(totalAmt).toLocaleString('en-IN');
+            document.getElementById('stat-paid').textContent    = '₹' + Number(paidAmt).toLocaleString('en-IN');
+            document.getElementById('stat-pending').textContent = '₹' + Number(pendingAmt).toLocaleString('en-IN');
+
+            const tbody = document.getElementById('fees-tbody');
+            if (myFees.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:#94a3b8;">No fee records found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = myFees.map(f => `
+                <tr>
+                    <td><strong>#${f.id}</strong></td>
+                    <td>₹${Number(f.amount).toLocaleString('en-IN')}</td>
+                    <td>${f.due_date || '-'}</td>
+                    <td>${f.paid_date || '-'}</td>
+                    <td>${f.payment_method || '-'}</td>
+                    <td><span class="badge ${f.status === 'Paid' ? 'badge-resolved' : 'badge-pending'}">${f.status}</span></td>
+                </tr>`).join('');
+        } catch(e) {
+            document.getElementById('fees-tbody').innerHTML =
+                '<tr><td colspan="6" style="text-align:center;color:red;">Could not load fees. Is the server running?</td></tr>';
+        }
+    }
+
+    loadFees();
+</script>
+
+</body>
+</html>

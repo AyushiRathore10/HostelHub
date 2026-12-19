@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - Student Dashboard</title>
+    <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Student Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html"  class="nav-item active">📊 Dashboard</a>
+            <a href="my-room.html"    class="nav-item">🛏️ My Room</a>
+            <a href="fee-status.html" class="nav-item">💳 Fee Status</a>
+            <a href="complaints.html" class="nav-item">📝 My Complaints</a>
+            <a href="../index.html"   class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>Student Portal</h1>
+                    <p>Welcome back, <span id="student-greeting">Student</span>!</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">🎓</span>
+                <span class="username" id="topbar-name">Student</span>
+            </div>
+        </header>
+
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">🛏️</div>
+                <div class="stat-info">
+                    <h3>Assigned Room</h3>
+                    <p class="stat-number" id="stat-room">...</p>
+                    <span class="stat-subtext" id="stat-room-sub">Loading...</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📧</div>
+                <div class="stat-info">
+                    <h3>Email</h3>
+                    <p class="stat-number" id="stat-roll" style="font-size:14px;">...</p>
+                    <span class="stat-subtext" id="stat-course">Registered Email</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">💳</div>
+                <div class="stat-info">
+                    <h3>Fee Status</h3>
+                    <p class="stat-number" id="stat-fee">...</p>
+                    <span class="stat-subtext" id="stat-fee-sub">Loading...</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📝</div>
+                <div class="stat-info">
+                    <h3>My Complaints</h3>
+                    <p class="stat-number" id="stat-complaints">...</p>
+                    <span class="stat-subtext" id="stat-complaints-sub">Loading...</span>
+                </div>
+            </div>
+        </section>
+
+        <div class="content-row">
+
+            <section class="card-box">
+                <div class="section-header">
+                    <h2>📢 Hostel Notice Board</h2>
+                </div>
+                <div class="notice-list" id="notice-list">
+                    <p style="color:#94a3b8;font-size:14px;">Loading notices...</p>
+                </div>
+            </section>
+
+            <section class="card-box">
+                <div class="section-header">
+                    <h2>🛠️ My Latest Complaint</h2>
+                </div>
+                <div id="latest-complaint" style="padding:16px;">
+                    <p style="color:#94a3b8;font-size:14px;">Loading...</p>
+                </div>
+            </section>
+
+        </div>
+
+    </main>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    const API  = 'http://127.0.0.1:8000';
+    const name = localStorage.getItem('userName');
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+    if (hamburger) {
+        hamburger.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); });
+        overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+    }
+
+    // Auth check — student nahi hai toh login pe bhejo
+    if (!localStorage.getItem('userRole') || localStorage.getItem('userRole') !== 'student') {
+        window.location.href = '../index.html';
+    }
+
+    // Naam dikhao
+    document.getElementById('student-greeting').textContent = name || 'Student';
+    document.getElementById('topbar-name').textContent      = name || 'Student';
+
+    // Logout
+    document.getElementById('logout-btn').addEventListener('click', e => {
+        e.preventDefault();
+        localStorage.clear();
+        window.location.href = '../index.html';
+    });
+
+    // Student ki profile fetch karo — room card ke liye
+    async function loadProfile() {
+        const userId = localStorage.getItem('userId');
+        if (!userId) return;
+        try {
+            const res  = await fetch(`${API}/students/${userId}`);
+            const data = await res.json();
+
+            // Room card
+            document.getElementById('stat-room').textContent     = data.room_id ? 'Room #' + data.room_id : 'Not assigned';
+            document.getElementById('stat-room-sub').textContent = data.room_id ? 'Allocated ✅' : 'Contact admin';
+
+            // Email card — ID ki jagah email dikhao
+            document.getElementById('stat-roll').textContent   = data.email;
+            document.getElementById('stat-course').textContent = data.full_name;
+        } catch(e) { console.error(e); }
+    }
+
+    // Notice board — static placeholder
+    function loadNotices() {
+        document.getElementById('notice-list').innerHTML = `
+            <div class="notice-item">
+                <span class="notice-date">Today</span>
+                <div class="notice-body">
+                    <h4>Welcome to HostelHub!</h4>
+                    <p>Use the sidebar to navigate your hostel portal.</p>
+                </div>
+            </div>
+            <div class="notice-item">
+                <span class="notice-date">Notice</span>
+                <div class="notice-body">
+                    <h4>Fee Reminder</h4>
+                    <p>Please pay your hostel fee before the due date.</p>
+                </div>
+            </div>`;
+    }
+
+    // Complaints + Fees fetch karo
+    async function loadLatestComplaint() {
+        const userId = localStorage.getItem('userId');
+        if (!userId) return;
+        try {
+            // Complaints fetch karo
+            const compRes      = await fetch(`${API}/complaints/`);
+            const allComplaints = await compRes.json();
+            const myComplaints  = allComplaints.filter(c => c.student_id == userId);
+
+            const compCountEl = document.getElementById('stat-complaints');
+            const compSubEl   = document.getElementById('stat-complaints-sub');
+            const el          = document.getElementById('latest-complaint');
+
+            compCountEl.textContent = myComplaints.length;
+            const active = myComplaints.filter(c => c.status !== 'Resolved');
+            compSubEl.textContent = active.length > 0 ? `${active.length} Active` : 'All resolved ✅';
+            compSubEl.className   = active.length > 0 ? 'stat-subtext text-warning' : 'stat-subtext text-success';
+
+            // Fees fetch karo — Unpaid filter karo (backend 'Unpaid' save karta hai)
+            const feeRes  = await fetch(`${API}/fees/`);
+            const feeData = await feeRes.json();
+            const myFees  = feeData.filter(f => f.student_id == userId);
+            const feeEl    = document.getElementById('stat-fee');
+            const feeSubEl = document.getElementById('stat-fee-sub');
+
+            if (myFees.length === 0) {
+                feeEl.textContent    = 'N/A';
+                feeSubEl.textContent = 'No fee record';
+            } else {
+                const pending = myFees.filter(f => f.status === 'Unpaid'); // Unpaid — backend ka status
+                if (pending.length === 0) {
+                    feeEl.textContent    = '₹0 Due';
+                    feeSubEl.textContent = 'All dues cleared ✅';
+                    feeSubEl.className   = 'stat-subtext text-success';
+                } else {
+                    feeEl.textContent    = 'Pending';
+                    feeSubEl.textContent = `₹${Number(pending[0].amount).toLocaleString('en-IN')} due ⚠️`;
+                    feeSubEl.className   = 'stat-subtext text-warning';
+                }
+            }
+
+            // Latest complaint dikhao
+            if (myComplaints.length === 0) {
+                el.innerHTML = '<p style="color:#94a3b8;font-size:14px;">No complaints filed yet.</p>';
+                return;
+            }
+            const c = myComplaints[0];
+            const badgeClass = c.status === 'Resolved'    ? 'badge-resolved'
+                             : c.status === 'In Progress' ? 'badge-progress'
+                             : 'badge-pending';
+            el.innerHTML = `
+            <div class="complaint-card">
+                <div class="complaint-header">
+                    <span class="complaint-id">Ticket #CMP-${c.id}</span>
+                    <span class="badge ${badgeClass}">${c.status}</span>
+                </div>
+                <h3 class="complaint-title">${c.title}</h3>
+                <p class="complaint-desc">${c.description}</p>
+                <div class="complaint-meta">
+                    <span>Category: ${c.category}</span> •
+                    <span>Filed: ${new Date(c.created_at).toLocaleDateString('en-IN')}</span>
+                </div>
+            </div>`;
+        } catch(e) { console.error(e); }
+    }
+
+    loadProfile();
+    loadNotices();
+    loadLatestComplaint();
+</script>
+
+</body>
+</html>

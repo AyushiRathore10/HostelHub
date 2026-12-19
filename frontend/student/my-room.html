@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - My Room</title>
+    <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Student Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html"  class="nav-item">📊 Dashboard</a>
+            <a href="my-room.html"    class="nav-item active">🛏️ My Room</a>
+            <a href="fee-status.html" class="nav-item">💳 Fee Status</a>
+            <a href="complaints.html" class="nav-item">📝 My Complaints</a>
+            <a href="../index.html"   class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>My Room</h1>
+                    <p>Your room details and allocation info</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">🎓</span>
+                <span class="username" id="topbar-name">Student</span>
+            </div>
+        </header>
+
+        <div class="content-row" style="margin-top:24px;">
+
+            <!-- Room Details Card -->
+            <section class="card-box" id="room-card">
+                <div class="section-header">
+                    <h2>🛏️ Room Details</h2>
+                </div>
+                <div id="room-info" style="padding:20px;">
+                    <p style="color:#94a3b8;font-size:14px;">Loading room details...</p>
+                </div>
+            </section>
+
+            <!-- Room Rules -->
+            <section class="card-box">
+                <div class="section-header">
+                    <h2>📋 Hostel Rules</h2>
+                </div>
+                <div style="padding:20px;display:flex;flex-direction:column;gap:12px;">
+                    <div class="notice-item">
+                        <span class="notice-date">🕙</span>
+                        <div class="notice-body">
+                            <h4>Curfew Time</h4>
+                            <p>Gates close at 10:00 PM. Late entries require prior permission.</p>
+                        </div>
+                    </div>
+                    <div class="notice-item">
+                        <span class="notice-date">🔇</span>
+                        <div class="notice-body">
+                            <h4>Silence Hours</h4>
+                            <p>10:00 PM to 6:00 AM are designated silent hours.</p>
+                        </div>
+                    </div>
+                    <div class="notice-item">
+                        <span class="notice-date">🧹</span>
+                        <div class="notice-body">
+                            <h4>Cleanliness</h4>
+                            <p>Keep your room clean. Inspection every Saturday morning.</p>
+                        </div>
+                    </div>
+                    <div class="notice-item">
+                        <span class="notice-date">🚫</span>
+                        <div class="notice-body">
+                            <h4>No Visitors</h4>
+                            <p>Outside visitors are not permitted inside rooms.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+    </main>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    const API = 'http://127.0.0.1:8000';
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+    if (hamburger) {
+        hamburger.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); });
+        overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+    }
+
+    if (!localStorage.getItem('userRole') || localStorage.getItem('userRole') !== 'student') {
+        window.location.href = '../index.html';
+    }
+    document.getElementById('topbar-name').textContent = localStorage.getItem('userName') || 'Student';
+
+    document.getElementById('logout-btn').addEventListener('click', e => {
+        e.preventDefault(); localStorage.clear(); window.location.href = '../index.html';
+    });
+
+    async function loadRoom() {
+        const userId = localStorage.getItem('userId');
+        if (!userId) return;
+        try {
+            const res  = await fetch(`${API}/students/${userId}`);
+            const data = await res.json();
+            const el   = document.getElementById('room-info');
+
+            if (!data.room_id) {
+                el.innerHTML = `
+                    <div style="text-align:center;padding:30px;color:#94a3b8;">
+                        <div style="font-size:48px;margin-bottom:12px;">🛏️</div>
+                        <h3 style="color:#334155;margin-bottom:8px;">No Room Assigned</h3>
+                        <p>Contact the hostel admin to get a room allocated.</p>
+                    </div>`;
+                return;
+            }
+
+            // Room details fetch karo
+            const roomRes  = await fetch(`${API}/rooms/${data.room_id}`);
+            const roomData = await roomRes.json();
+
+            el.innerHTML = `
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                    <div class="stat-card" style="margin:0;">
+                        <div class="stat-icon">🏠</div>
+                        <div class="stat-info">
+                            <h3>Room Number</h3>
+                            <p class="stat-number">${roomData.room_number}</p>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="margin:0;">
+                        <div class="stat-icon">🏢</div>
+                        <div class="stat-info">
+                            <h3>Floor</h3>
+                            <p class="stat-number">${roomData.floor}</p>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="margin:0;">
+                        <div class="stat-icon">🛏️</div>
+                        <div class="stat-info">
+                            <h3>Room Type</h3>
+                            <p class="stat-number">${roomData.room_type}</p>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="margin:0;">
+                        <div class="stat-icon">💰</div>
+                        <div class="stat-info">
+                            <h3>Monthly Rent</h3>
+                            <p class="stat-number">₹${Number(roomData.price).toLocaleString('en-IN')}</p>
+                        </div>
+                    </div>
+                </div>`;
+        } catch(e) {
+            document.getElementById('room-info').innerHTML =
+                '<p style="color:red;padding:20px;">Could not load room details. Is the server running?</p>';
+        }
+    }
+
+    loadRoom();
+</script>
+
+</body>
+</html>

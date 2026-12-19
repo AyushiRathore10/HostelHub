@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - Admin Dashboard</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Admin Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html" class="nav-item active">📊 Dashboard</a>
+            <a href="students.html" class="nav-item">👥 Students</a>
+            <a href="rooms.html"    class="nav-item">🛏️ Rooms</a>
+            <a href="fees.html"     class="nav-item">💳 Fees &amp; Payments</a>
+            <a href="complaints.html" class="nav-item">📝 Complaints</a>
+            <a href="../index.html" class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>Dashboard Overview</h1>
+                    <p>Welcome back, <span id="admin-name">Admin</span>!</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">👨‍💼</span>
+                <span class="username" id="topbar-name">Admin User</span>
+            </div>
+        </header>
+
+        <!-- Stats Cards -->
+        <section class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div class="stat-info">
+                    <h3>Total Students</h3>
+                    <p class="stat-number" id="stat-students">...</p>
+                    <span class="stat-subtext">Active residents</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🛏️</div>
+                <div class="stat-info">
+                    <h3>Beds Available</h3>
+                    <p class="stat-number" id="stat-rooms">...</p>
+                    <span class="stat-subtext" id="stat-rooms-sub">Out of total rooms</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">💳</div>
+                <div class="stat-info">
+                    <h3>Pending Fees</h3>
+                    <p class="stat-number" id="stat-fees">...</p>
+                    <span class="stat-subtext">Outstanding dues</span>
+                </div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">⚠️</div>
+                <div class="stat-info">
+                    <h3>Open Complaints</h3>
+                    <p class="stat-number" id="stat-complaints">...</p>
+                    <span class="stat-subtext">Requires attention</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Recent Complaints Table -->
+        <section class="table-section">
+            <div class="section-header">
+                <h2>Recent Student Complaints</h2>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Student Name</th>
+                        <th>Room No</th>
+                        <th>Category</th>
+                        <th>Title</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="complaints-tbody">
+                    <tr><td colspan="6" style="text-align:center;padding:20px;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+    </main>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    const API = 'http://127.0.0.1:8000';
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+
+    if (hamburger) {
+        hamburger.addEventListener('click', () => {
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('show');
+        });
+        overlay.addEventListener('click', () => {
+            sidebar.classList.remove('open');
+            overlay.classList.remove('show');
+        });
+    }
+
+    const role = localStorage.getItem('userRole');
+    const name = localStorage.getItem('userName');
+    if (!role || role !== 'admin') {
+        window.location.href = '../index.html';
+    }
+    document.getElementById('admin-name').textContent  = name || 'Admin';
+    document.getElementById('topbar-name').textContent = name || 'Admin User';
+
+    document.getElementById('logout-btn').addEventListener('click', function(e) {
+        e.preventDefault();
+        localStorage.clear();
+        window.location.href = '../index.html';
+    });
+
+    async function loadStats() {
+        try {
+            // Parallel mein sab fetch karo
+            const [studRes, roomRes, feeRes, compRes] = await Promise.all([
+                fetch(`${API}/students/`),
+                fetch(`${API}/rooms/`),
+                fetch(`${API}/fees/`),
+                fetch(`${API}/complaints/`)
+            ]);
+            const students   = await studRes.json();
+            const rooms      = await roomRes.json();
+            const fees       = await feeRes.json();
+            const complaints = await compRes.json();
+
+            const totalRooms     = rooms.length;
+            const availableRooms = rooms.filter(r => r.status === 'Available').length;
+            const pendingFees    = fees.filter(f => f.status === 'Pending').reduce((sum, f) => sum + f.amount, 0);
+            const openComplaints = complaints.filter(c => c.status !== 'Resolved').length;
+
+            document.getElementById('stat-students').textContent   = students.length;
+            document.getElementById('stat-rooms').textContent      = availableRooms + ' / ' + totalRooms;
+            document.getElementById('stat-fees').textContent       = '₹' + Number(pendingFees).toLocaleString('en-IN');
+            document.getElementById('stat-complaints').textContent = openComplaints;
+
+            // Complaints table bhi yahan render karo
+            const tbody = document.getElementById('complaints-tbody');
+            tbody.innerHTML = '';
+            const recent = complaints.slice(0, 5);
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;">No complaints yet.</td></tr>';
+                return;
+            }
+
+            recent.forEach(c => {
+                // Student ID se naam match karo
+                const student    = students.find(s => s.id === c.student_id);
+                const stuName    = student ? student.full_name : 'Unknown';
+                const badgeClass = c.status === 'Resolved'    ? 'badge-resolved'
+                                 : c.status === 'In Progress' ? 'badge-progress'
+                                 : 'badge-pending';
+                tbody.innerHTML += `
+                <tr>
+                    <td><strong>#${c.id}</strong></td>
+                    <td>${stuName}</td>
+                    <td>${c.room_no || '-'}</td>
+                    <td>${c.category}</td>
+                    <td>${c.title}</td>
+                    <td><span class="badge ${badgeClass}">${c.status}</span></td>
+                </tr>`;
+            });
+        } catch(e) {
+            document.getElementById('complaints-tbody').innerHTML =
+                '<tr><td colspan="6" style="text-align:center;color:red;">Could not load complaints.</td></tr>';
+        }
+    }
+
+    loadStats();
+</script>
+
+</body>
+</html>

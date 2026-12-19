@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - My Complaints</title>
+    <link rel="stylesheet" href="../css/student.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Student Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html"  class="nav-item">📊 Dashboard</a>
+            <a href="my-room.html"    class="nav-item">🛏️ My Room</a>
+            <a href="fee-status.html" class="nav-item">💳 Fee Status</a>
+            <a href="complaints.html" class="nav-item active">📝 My Complaints</a>
+            <a href="../index.html"   class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>My Complaints &amp; Requests</h1>
+                    <p>Report hostel issues and track your ticket status in real time</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">🎓</span>
+                <span class="username" id="topbar-name">Student</span>
+            </div>
+        </header>
+
+        <div class="content-row">
+
+            <section class="card-box">
+                <div class="section-header">
+                    <h2>📝 Submit a New Complaint</h2>
+                </div>
+
+                <form id="complaint-form">
+                    <div class="form-group">
+                        <label for="complaint-category">Issue Category</label>
+                        <select id="complaint-category" class="form-control" required>
+                            <option value="" disabled selected>-- Select category --</option>
+                            <option value="Electrical">⚡ Electrical (Fan, Light, Switch)</option>
+                            <option value="Plumbing">🚿 Plumbing (Tap, Leakage, Flush)</option>
+                            <option value="Internet">🌐 Internet / Wi-Fi</option>
+                            <option value="Cleanliness">🧹 Cleanliness</option>
+                            <option value="Furniture">🪑 Furniture / Bed</option>
+                            <option value="Food">🍽️ Food</option>
+                            <option value="Security">🔒 Security</option>
+                            <option value="Other">📌 Other</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Room Number</label>
+                        <input type="text" id="complaint-room" class="form-control" readonly
+                            placeholder="Auto filled from your room">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="complaint-title">Subject / Short Title</label>
+                        <input type="text" id="complaint-title" class="form-control"
+                            placeholder="e.g. Ceiling fan making loud noise" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="complaint-desc">Detailed Description</label>
+                        <textarea id="complaint-desc" class="form-control"
+                            placeholder="Describe your issue..." required></textarea>
+                    </div>
+
+                    <p id="form-msg" style="font-size:13px;margin:0 20px 10px;"></p>
+                    <button type="submit" class="btn-submit">🚀 Submit Complaint</button>
+                </form>
+            </section>
+
+            <section class="card-box">
+                <div class="section-header">
+                    <h2>📋 My Previous Complaints</h2>
+                </div>
+                <div id="complaints-container" style="padding:16px;display:flex;flex-direction:column;gap:16px;">
+                    <p style="color:#94a3b8;font-size:14px;">Loading...</p>
+                </div>
+            </section>
+
+        </div>
+
+    </main>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    const API  = 'http://127.0.0.1:8000';
+    const name = localStorage.getItem('userName');
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+    if (hamburger) {
+        hamburger.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); });
+        overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+    }
+
+    if (!localStorage.getItem('userRole') || localStorage.getItem('userRole') !== 'student') {
+        window.location.href = '../index.html';
+    }
+    document.getElementById('topbar-name').textContent = name || 'Student';
+
+    document.getElementById('logout-btn').addEventListener('click', e => {
+        e.preventDefault(); localStorage.clear(); window.location.href = '../index.html';
+    });
+
+    // Student ka room number automatically fill karo
+    async function prefillRoom() {
+        const userId = localStorage.getItem('userId');
+        if (!userId) return;
+        try {
+            const res  = await fetch(`${API}/students/${userId}`);
+            const data = await res.json();
+            if (data.room_id) {
+                const roomRes  = await fetch(`${API}/rooms/${data.room_id}`);
+                const roomData = await roomRes.json();
+                document.getElementById('complaint-room').value = roomData.room_number;
+            }
+        } catch(e) {}
+    }
+
+    // Sirf is student ki complaints load karo
+    async function loadComplaints() {
+        const studentId = localStorage.getItem('userId');
+        if (!studentId) {
+            document.getElementById('complaints-container').innerHTML =
+                '<p style="color:red;font-size:14px;">Please login again.</p>';
+            return;
+        }
+        try {
+            const res          = await fetch(`${API}/complaints/`);
+            const data         = await res.json();
+            const myComplaints = data.filter(c => c.student_id == studentId);
+            const container    = document.getElementById('complaints-container');
+
+            if (myComplaints.length === 0) {
+                container.innerHTML = '<p style="color:#94a3b8;font-size:14px;">No complaints filed yet.</p>';
+                return;
+            }
+
+            container.innerHTML = myComplaints.map(c => {
+                const badgeClass = c.status === 'Resolved'    ? 'badge-resolved'
+                                 : c.status === 'In Progress' ? 'badge-progress'
+                                 : 'badge-pending';
+                const date = c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : '-';
+                return `
+                <div class="complaint-card">
+                    <div class="complaint-header">
+                        <span class="complaint-id">Ticket #CMP-${c.id}</span>
+                        <span class="badge ${badgeClass}">${c.status}</span>
+                    </div>
+                    <h3 class="complaint-title">${c.title}</h3>
+                    <p class="complaint-desc">${c.description}</p>
+                    <div class="complaint-meta">
+                        <span>Category: ${c.category}</span> •
+                        <span>Filed: ${date}</span>
+                    </div>
+                </div>`;
+            }).join('');
+        } catch(e) {
+            document.getElementById('complaints-container').innerHTML =
+                '<p style="color:red;font-size:14px;">Error loading. Is server running?</p>';
+        }
+    }
+
+    // Complaint submit karo
+    document.getElementById('complaint-form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const msgEl     = document.getElementById('form-msg');
+        const studentId = localStorage.getItem('userId');
+
+        if (!studentId) {
+            msgEl.style.color = 'red';
+            msgEl.textContent = 'Please login again.';
+            return;
+        }
+
+        msgEl.style.color = '#64748b';
+        msgEl.textContent = 'Submitting...';
+
+        const payload = {
+            student_id:  parseInt(studentId),
+            category:    document.getElementById('complaint-category').value,
+            title:       document.getElementById('complaint-title').value,
+            description: document.getElementById('complaint-desc').value
+        };
+
+        try {
+            const res  = await fetch(`${API}/complaints/`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                msgEl.style.color = '#16a34a';
+                msgEl.textContent = '✅ Complaint submitted! Ticket #CMP-' + data.id;
+                this.reset();
+                prefillRoom();
+                loadComplaints();
+            } else {
+                msgEl.style.color = 'red';
+                msgEl.textContent = data.detail || 'Could not submit.';
+            }
+        } catch(e) {
+            msgEl.style.color = 'red';
+            msgEl.textContent = 'Cannot reach backend.';
+        }
+    });
+
+    prefillRoom();
+    loadComplaints();
+</script>
+
+</body>
+</html>

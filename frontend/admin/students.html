@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - Student Management</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Admin Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html"  class="nav-item">📊 Dashboard</a>
+            <a href="students.html"   class="nav-item active">👥 Students</a>
+            <a href="rooms.html"      class="nav-item">🛏️ Rooms</a>
+            <a href="fees.html"       class="nav-item">💳 Fees &amp; Payments</a>
+            <a href="complaints.html" class="nav-item">📝 Complaints</a>
+            <a href="../index.html"   class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>Student Management</h1>
+                    <p>View, search, and manage registered hostel students</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">👨‍💼</span>
+                <span class="username" id="topbar-name">Admin User</span>
+            </div>
+        </header>
+
+        <div class="table-section">
+            <div class="toolbar">
+                <input type="text" id="student-search" class="search-input"
+                    placeholder="🔍 Search by name or email...">
+                <button id="add-student-btn" class="btn-primary">➕ Add New Student</button>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>#ID</th>
+                        <th>Student Name</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Address</th>
+                        <th>Joining Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="students-tbody">
+                    <tr><td colspan="7" style="text-align:center;padding:20px;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+</div>
+
+<!-- ── ADD STUDENT MODAL ── -->
+<!--
+    MODAL kya hota hai?
+    Ek popup box jo screen ke upar aata hai.
+    Background dark ho jaata hai aur form beech mein dikhta hai.
+    "display:none" matlab abhi chhupaaya hua hai.
+    Jab button click hoga tab "display:flex" kar denge JS se.
+-->
+<div id="student-modal" style="display:none; position:fixed; inset:0;
+     background:rgba(0,0,0,0.5); z-index:1000;
+     align-items:center; justify-content:center;">
+
+    <div style="background:#fff; width:480px; border-radius:16px;
+                padding:32px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+            <h2 style="font-size:18px; font-weight:700; color:#0f172a;">➕ Add New Student</h2>
+            <!-- X button — modal band karta hai -->
+            <button onclick="closeModal()" style="background:none; border:none;
+                font-size:20px; cursor:pointer; color:#64748b;">✕</button>
+        </div>
+
+        <!-- FORM — har field ek input hai -->
+        <form id="add-student-form">
+
+            <div class="form-group">
+                <label>Full Name *</label>
+                <input type="text" id="s-name" class="form-control" placeholder="e.g. Rahul Sharma" required>
+            </div>
+
+            <div class="form-group">
+                <label>Email *</label>
+                <!--
+                    Yeh email hi student ka LOGIN username banega!
+                    Backend mein user banta hai is email se.
+                -->
+                <input type="email" id="s-email" class="form-control" placeholder="e.g. rahul@gmail.com" required>
+            </div>
+
+            <div class="form-group">
+                <label>Phone</label>
+                <input type="text" id="s-phone" class="form-control" placeholder="e.g. 9876543210">
+            </div>
+
+            <div class="form-group">
+                <label>Address</label>
+                <input type="text" id="s-address" class="form-control" placeholder="e.g. 12, MG Road, Delhi">
+            </div>
+
+            <div class="form-group">
+                <label>Joining Date</label>
+                <input type="date" id="s-date" class="form-control">
+            </div>
+
+            <!-- Error / success message yahan dikhega -->
+            <p id="modal-msg" style="font-size:13px; margin-bottom:12px; min-height:18px;"></p>
+
+            <div style="display:flex; gap:12px;">
+                <button type="submit" class="btn-primary" style="flex:1; padding:11px;">
+                    ✅ Save Student
+                </button>
+                <button type="button" onclick="closeModal()"
+                    style="flex:1; padding:11px; background:#f1f5f9; border:none;
+                           border-radius:8px; font-size:14px; font-weight:600;
+                           cursor:pointer; color:#334155;">
+                    Cancel
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    const API = 'http://127.0.0.1:8000';
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+    if (hamburger) {
+        hamburger.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); });
+        overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+    }
+
+    // ── Auth check ──
+    if (!localStorage.getItem('userRole') || localStorage.getItem('userRole') !== 'admin') {
+        window.location.href = '../index.html';
+    }
+    document.getElementById('topbar-name').textContent = localStorage.getItem('userName') || 'Admin User';
+
+    document.getElementById('logout-btn').addEventListener('click', e => {
+        e.preventDefault(); localStorage.clear(); window.location.href = '../index.html';
+    });
+
+    // ── Modal open / close ──
+    /*
+        openModal()  → modal ka display "flex" kar do (dikhne lagega)
+        closeModal() → modal ka display "none" kar do (chhuup jaayega)
+        form.reset() → saare fields khaali kar do
+    */
+    function openModal() {
+        document.getElementById('student-modal').style.display = 'flex';
+        document.getElementById('add-student-form').reset();
+        document.getElementById('modal-msg').textContent = '';
+    }
+
+    function closeModal() {
+        document.getElementById('student-modal').style.display = 'none';
+    }
+
+    // ── Button click → modal kholo ──
+    document.getElementById('add-student-btn').addEventListener('click', openModal);
+
+    // ── Students table load karo ──
+    let allStudents = [];
+
+    async function loadStudents() {
+        try {
+            /*
+                fetch() → backend ko GET request bhejta hai
+                await   → response aane ka wait karo
+                .json() → response ko JavaScript object mein convert karo
+            */
+            const res  = await fetch(`${API}/students/`);
+            const data = await res.json();
+            allStudents = data;
+            renderTable(allStudents);
+        } catch(e) {
+            document.getElementById('students-tbody').innerHTML =
+                '<tr><td colspan="7" style="text-align:center;color:red;">Server se connect nahi ho paya.</td></tr>';
+        }
+    }
+
+    function renderTable(students) {
+        const tbody = document.getElementById('students-tbody');
+        if (students.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:#94a3b8;">Koi student nahi mila.</td></tr>';
+            return;
+        }
+        // map() → har student ke liye ek <tr> row banao
+        tbody.innerHTML = students.map(s => `
+            <tr>
+                <td><strong>#${s.id}</strong></td>
+                <td>${s.full_name}</td>
+                <td>${s.email || '-'}</td>
+                <td>${s.phone || '-'}</td>
+                <td>${s.address || '-'}</td>
+                <td>${s.joining_date || '-'}</td>
+                <td>
+                    <button class="icon-btn" title="Delete" onclick="deleteStudent(${s.id})">🗑️</button>
+                </td>
+            </tr>`).join('');
+    }
+
+    // ── Form Submit → Backend ko data bhejo ──
+    document.getElementById('add-student-form').addEventListener('submit', async function(e) {
+        e.preventDefault(); // page reload rokta hai
+
+        const msgEl = document.getElementById('modal-msg');
+        msgEl.style.color = '#64748b';
+        msgEl.textContent = 'Saving...';
+
+        /*
+            Form ke saare fields ki values uthao
+            aur ek object banao — yahi backend ko jaayega
+        */
+        const payload = {
+            full_name:    document.getElementById('s-name').value,
+            email:        document.getElementById('s-email').value,
+            phone:        document.getElementById('s-phone').value,
+            address:      document.getElementById('s-address').value,
+            joining_date: document.getElementById('s-date').value || null
+        };
+
+        try {
+            /*
+                POST request → naya data create karna
+                headers → bata rahe hain ke data JSON format mein hai
+                body → JSON.stringify() object ko string mein convert karta hai
+            */
+            const res  = await fetch(`${API}/students/`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                msgEl.style.color = '#16a34a';
+                msgEl.textContent = '✅ Student add ho gaya!';
+                setTimeout(() => {
+                    closeModal();
+                    loadStudents(); // table refresh karo
+                }, 800);
+            } else {
+                msgEl.style.color = 'red';
+                msgEl.textContent = data.detail || 'Kuch error aaya!';
+            }
+        } catch(e) {
+            msgEl.style.color = 'red';
+            msgEl.textContent = 'Server se connect nahi ho paya.';
+        }
+    });
+
+    // ── Delete Student ──
+    async function deleteStudent(id) {
+        if (!confirm('Is student ko delete karna chahte ho?')) return;
+        await fetch(`${API}/students/${id}`, { method: 'DELETE' });
+        loadStudents();
+    }
+
+    // ── Search ──
+    document.getElementById('student-search').addEventListener('input', function() {
+        const q = this.value.toLowerCase();
+        renderTable(allStudents.filter(s =>
+            s.full_name.toLowerCase().includes(q) ||
+            s.email.toLowerCase().includes(q)
+        ));
+    });
+
+    // ── Page load hote hi students fetch karo ──
+    loadStudents();
+</script>
+
+</body>
+</html>

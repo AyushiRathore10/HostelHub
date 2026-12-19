@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - Room Management</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Admin Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html"  class="nav-item">📊 Dashboard</a>
+            <a href="students.html"   class="nav-item">👥 Students</a>
+            <a href="rooms.html"      class="nav-item active">🛏️ Rooms</a>
+            <a href="fees.html"       class="nav-item">💳 Fees &amp; Payments</a>
+            <a href="complaints.html" class="nav-item">📝 Complaints</a>
+            <a href="../index.html"   class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>Room Management &amp; Allocation</h1>
+                    <p>Add rooms and allocate students</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">👨‍💼</span>
+                <span class="username" id="topbar-name">Admin User</span>
+            </div>
+        </header>
+
+        <div class="table-section">
+            <div class="toolbar">
+                <input type="text" id="room-search" class="search-input" placeholder="🔍 Search room no...">
+                <button id="add-room-btn" class="btn-primary">➕ Add New Room</button>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Room No</th>
+                        <th>Floor</th>
+                        <th>Type</th>
+                        <th>Capacity</th>
+                        <th>Occupied</th>
+                        <th>Students</th>
+                        <th>Price</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="rooms-tbody">
+                    <tr><td colspan="9" style="text-align:center;padding:20px;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+</div>
+
+<!-- ── ADD ROOM MODAL ── -->
+<div id="room-modal" style="display:none; position:fixed; inset:0;
+     background:rgba(0,0,0,0.5); z-index:1000;
+     align-items:center; justify-content:center;">
+
+    <div style="background:#fff; width:460px; border-radius:16px;
+                padding:32px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+            <h2 style="font-size:18px; font-weight:700; color:#0f172a;">➕ Add New Room</h2>
+            <button onclick="closeRoomModal()" style="background:none; border:none;
+                font-size:20px; cursor:pointer; color:#64748b;">✕</button>
+        </div>
+
+        <form id="add-room-form">
+
+            <div class="form-group">
+                <label>Room Number *</label>
+                <input type="text" id="r-number" class="form-control" placeholder="e.g. 101, A-201" required>
+            </div>
+
+            <div class="form-group">
+                <label>Room Type *</label>
+                <select id="r-type" class="form-control" required>
+                    <option value="">-- Select Type --</option>
+                    <option value="Single">Single</option>
+                    <option value="Double">Double</option>
+                    <option value="Triple">Triple</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Floor *</label>
+                <select id="r-floor" class="form-control" required>
+                    <option value="">-- Select Floor --</option>
+                    <option value="0">Ground Floor</option>
+                    <option value="1">1st Floor</option>
+                    <option value="2">2nd Floor</option>
+                    <option value="3">3rd Floor</option>
+                    <option value="4">4th Floor</option>
+                    <option value="5">5th Floor</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Capacity *</label>
+                <input type="number" id="r-capacity" class="form-control" placeholder="e.g. 2" min="1" required>
+            </div>
+
+            <div class="form-group">
+                <label>Monthly Rent (₹) *</label>
+                <input type="number" id="r-price" class="form-control" placeholder="e.g. 5000" min="0" required>
+            </div>
+
+            <p id="room-modal-msg" style="font-size:13px; margin-bottom:12px; min-height:18px;"></p>
+
+            <div style="display:flex; gap:12px;">
+                <button type="submit" class="btn-primary" style="flex:1; padding:11px;">✅ Save Room</button>
+                <button type="button" onclick="closeRoomModal()"
+                    style="flex:1; padding:11px; background:#f1f5f9; border:none;
+                           border-radius:8px; font-size:14px; font-weight:600;
+                           cursor:pointer; color:#334155;">Cancel</button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<!-- ── ALLOCATE ROOM MODAL ── -->
+<div id="allocate-modal" style="display:none; position:fixed; inset:0;
+     background:rgba(0,0,0,0.5); z-index:1000;
+     align-items:center; justify-content:center;">
+
+    <div style="background:#fff; width:440px; border-radius:16px;
+                padding:32px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+            <h2 style="font-size:18px; font-weight:700; color:#0f172a;">🛏️ Allocate Room</h2>
+            <button onclick="closeAllocateModal()" style="background:none; border:none;
+                font-size:20px; cursor:pointer; color:#64748b;">✕</button>
+        </div>
+
+        <p id="allocate-room-info" style="font-size:14px; color:#475569; margin-bottom:20px;"></p>
+
+        <div class="form-group">
+            <label>Select Student *</label>
+            <select id="allocate-student" class="form-control">
+                <option value="">-- Select Student --</option>
+            </select>
+        </div>
+
+        <p id="allocate-msg" style="font-size:13px; margin-bottom:12px; min-height:18px;"></p>
+
+        <div style="display:flex; gap:12px;">
+            <button onclick="submitAllocation()" class="btn-primary" style="flex:1; padding:11px;">✅ Allocate</button>
+            <button onclick="closeAllocateModal()"
+                style="flex:1; padding:11px; background:#f1f5f9; border:none;
+                       border-radius:8px; font-size:14px; font-weight:600;
+                       cursor:pointer; color:#334155;">Cancel</button>
+        </div>
+
+    </div>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    const API = 'http://127.0.0.1:8000';
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+    if (hamburger) {
+        hamburger.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); });
+        overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+    }
+
+    if (!localStorage.getItem('userRole') || localStorage.getItem('userRole') !== 'admin') {
+        window.location.href = '../index.html';
+    }
+    document.getElementById('topbar-name').textContent = localStorage.getItem('userName') || 'Admin User';
+
+    document.getElementById('logout-btn').addEventListener('click', e => {
+        e.preventDefault(); localStorage.clear(); window.location.href = '../index.html';
+    });
+
+    let allRooms    = [];
+    let allStudents = [];
+    let selectedRoomId = null;
+
+    // ── Load rooms and students ──
+    async function loadRooms() {
+        try {
+            const res  = await fetch(`${API}/rooms/`);
+            allRooms   = await res.json();
+
+            // Har room ke liye students fetch karo
+            for (let room of allRooms) {
+                const sRes      = await fetch(`${API}/rooms/${room.id}/students`);
+                room.students   = await sRes.json();
+            }
+
+            renderTable(allRooms);
+        } catch(e) {
+            document.getElementById('rooms-tbody').innerHTML =
+                '<tr><td colspan="10" style="text-align:center;color:red;">Could not load rooms.</td></tr>';
+        }
+    }
+
+    async function loadStudents() {
+        try {
+            const res    = await fetch(`${API}/students/`);
+            allStudents  = await res.json();
+        } catch(e) {}
+    }
+
+    function renderTable(rooms) {
+        const tbody = document.getElementById('rooms-tbody');
+        if (rooms.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;color:#94a3b8;">No rooms found. Add a room first.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = rooms.map(r => {
+            const available  = r.capacity - r.occupied;
+            const badgeClass = available === 0          ? 'badge-pending'
+                             : available === r.capacity ? 'badge-resolved'
+                             : 'badge-progress';
+            const statusText = available === 0 ? 'Full' : available + ' Available';
+
+            return `
+            <tr>
+                <td>${r.id}</td>
+                <td><strong>${r.room_number}</strong></td>
+                <td>Floor ${r.floor === 0 ? 'Ground' : r.floor}</td>
+                <td>${r.room_type}</td>
+                <td>${r.capacity}</td>
+                <td>${r.occupied}</td>
+                <td>${r.students && r.students.length > 0
+                    ? r.students.map(s => `<span style="display:block;font-size:12px;">👤 ${s.full_name}</span>`).join('')
+                    : '<span style="color:#94a3b8;font-size:12px;">None</span>'
+                }</td>
+                <td>₹${Number(r.price).toLocaleString('en-IN')}</td>
+                <td><span class="badge ${badgeClass}">${statusText}</span></td>
+                <td style="display:flex; gap:6px;">
+                    ${available > 0
+                        ? `<button class="btn-sm btn-allocate" onclick="openAllocateModal(${r.id}, '${r.room_number}', ${available})">Allocate</button>`
+                        : `<span style="font-size:12px;color:#94a3b8;">Full</span>`
+                    }
+                    <button class="btn-sm" style="background:#ef4444;color:#fff;"
+                        onclick="deleteRoom(${r.id})">🗑️</button>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    // ── Add Room Modal ──
+    function openRoomModal() {
+        document.getElementById('room-modal').style.display = 'flex';
+        document.getElementById('add-room-form').reset();
+        document.getElementById('room-modal-msg').textContent = '';
+    }
+
+    function closeRoomModal() {
+        document.getElementById('room-modal').style.display = 'none';
+    }
+
+    document.getElementById('add-room-btn').addEventListener('click', openRoomModal);
+
+    document.getElementById('add-room-form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const msgEl = document.getElementById('room-modal-msg');
+        msgEl.style.color = '#64748b';
+        msgEl.textContent = 'Saving...';
+
+        const payload = {
+            room_number: document.getElementById('r-number').value,
+            room_type:   document.getElementById('r-type').value,
+            floor:       parseInt(document.getElementById('r-floor').value),
+            capacity:    parseInt(document.getElementById('r-capacity').value),
+            price:       parseFloat(document.getElementById('r-price').value)
+        };
+
+        try {
+            const res  = await fetch(`${API}/rooms/`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                msgEl.style.color = '#16a34a';
+                msgEl.textContent = '✅ Room added successfully!';
+                setTimeout(() => { closeRoomModal(); loadRooms(); }, 800);
+            } else {
+                msgEl.style.color = 'red';
+                msgEl.textContent = data.detail || 'Error adding room!';
+            }
+        } catch(e) {
+            msgEl.style.color = 'red';
+            msgEl.textContent = 'Server se connect nahi ho paya.';
+        }
+    });
+
+    // ── Allocate Room Modal ──
+    function openAllocateModal(roomId, roomNumber, available) {
+        selectedRoomId = roomId;
+        document.getElementById('allocate-modal').style.display = 'flex';
+        document.getElementById('allocate-room-info').textContent =
+            `Room ${roomNumber} — ${available} bed(s) available`;
+        document.getElementById('allocate-msg').textContent = '';
+
+        // Sirf unallocated students dikhao
+        const select = document.getElementById('allocate-student');
+        select.innerHTML = '<option value="">-- Select Student --</option>';
+        allStudents
+            .filter(s => !s.room_id)
+            .forEach(s => {
+                select.innerHTML += `<option value="${s.id}">${s.full_name} (${s.email})</option>`;
+            });
+    }
+
+    function closeAllocateModal() {
+        document.getElementById('allocate-modal').style.display = 'none';
+        selectedRoomId = null;
+    }
+
+    async function submitAllocation() {
+        const studentId = document.getElementById('allocate-student').value;
+        const msgEl     = document.getElementById('allocate-msg');
+
+        if (!studentId) {
+            msgEl.style.color = 'red';
+            msgEl.textContent = 'Please select a student!';
+            return;
+        }
+
+        try {
+            const res  = await fetch(`${API}/rooms/${selectedRoomId}/allocate`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify({ student_id: parseInt(studentId) })
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                msgEl.style.color = '#16a34a';
+                msgEl.textContent = '✅ Room allocated successfully!';
+                setTimeout(() => {
+                    closeAllocateModal();
+                    loadRooms();
+                    loadStudents();
+                }, 800);
+            } else {
+                msgEl.style.color = 'red';
+                msgEl.textContent = data.detail || 'Error allocating room!';
+            }
+        } catch(e) {
+            msgEl.style.color = 'red';
+            msgEl.textContent = 'Server se connect nahi ho paya.';
+        }
+    }
+
+    // ── Delete Room ──
+    async function deleteRoom(id) {
+        if (!confirm('Delete this room?')) return;
+        await fetch(`${API}/rooms/${id}`, { method: 'DELETE' });
+        loadRooms();
+    }
+
+    // ── Search ──
+    document.getElementById('room-search').addEventListener('input', function() {
+        const q = this.value.toLowerCase();
+        renderTable(allRooms.filter(r => r.room_number.toLowerCase().includes(q)));
+    });
+
+    // ── Page load ──
+    loadRooms();
+    loadStudents();
+</script>
+
+</body>
+</html>

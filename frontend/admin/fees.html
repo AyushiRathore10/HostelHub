@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - Fee Management</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Admin Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html"  class="nav-item">📊 Dashboard</a>
+            <a href="students.html"   class="nav-item">👥 Students</a>
+            <a href="rooms.html"      class="nav-item">🛏️ Rooms</a>
+            <a href="fees.html"       class="nav-item active">💳 Fees &amp; Payments</a>
+            <a href="complaints.html" class="nav-item">📝 Complaints</a>
+            <a href="../index.html"   class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>Fee &amp; Payment Management</h1>
+                    <p>Track student hostel fees, outstanding dues, and payment receipts</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">👨‍💼</span>
+                <span class="username" id="topbar-name">Admin</span>
+            </div>
+        </header>
+
+        <div class="table-section">
+            <div class="toolbar">
+                <div style="display:flex;gap:10px;">
+                    <input type="text" id="fee-search" class="search-input" placeholder="🔍 Search student...">
+                    <select id="status-filter" class="filter-select">
+                        <option value="all">All Status</option>
+                        <option value="Paid">Paid</option>
+                        <option value="Unpaid">Unpaid</option>
+                    </select>
+                </div>
+                <button id="add-fee-btn" class="btn-primary">➕ Add Fee</button>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>#ID</th>
+                        <th>Student Name</th>
+                        <th>Amount</th>
+                        <th>Due Date</th>
+                        <th>Paid Date</th>
+                        <th>Payment Mode</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="fees-tbody">
+                    <tr><td colspan="8" style="text-align:center;padding:20px;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+</div>
+
+<!-- ── ADD FEE MODAL ──
+     Modal ek popup box hota hai jo screen ke upar aata hai
+     display:none matlab abhi yeh chhupaaya hua hai
+     Jab Add Fee button click hoga tab yeh dikhega
+-->
+<div id="fee-modal" style="display:none; position:fixed; inset:0;
+     background:rgba(0,0,0,0.5); z-index:1000;
+     align-items:center; justify-content:center;">
+
+    <div style="background:#fff; width:460px; border-radius:16px;
+                padding:32px; box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+            <h2 style="font-size:18px; font-weight:700; color:#0f172a;">➕ Add Fee</h2>
+            <button onclick="closeFeeModal()" style="background:none; border:none;
+                font-size:20px; cursor:pointer; color:#64748b;">✕</button>
+        </div>
+
+        <form id="add-fee-form">
+
+            <div class="form-group">
+                <label>Select Student *</label>
+                <!-- Yahan students ki list dynamically load hogi JS se -->
+                <select id="f-student" class="form-control" required>
+                    <option value="">-- Select Student --</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Amount (₹) *</label>
+                <input type="number" id="f-amount" class="form-control"
+                    placeholder="e.g. 5000" min="0" required>
+            </div>
+
+            <div class="form-group">
+                <label>Due Date *</label>
+                <input type="date" id="f-due-date" class="form-control" required>
+            </div>
+
+            <p id="fee-modal-msg" style="font-size:13px; margin-bottom:12px; min-height:18px;"></p>
+
+            <div style="display:flex; gap:12px;">
+                <button type="submit" class="btn-primary" style="flex:1; padding:11px;">✅ Save</button>
+                <button type="button" onclick="closeFeeModal()"
+                    style="flex:1; padding:11px; background:#f1f5f9; border:none;
+                           border-radius:8px; font-size:14px; font-weight:600;
+                           cursor:pointer; color:#334155;">Cancel</button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<!-- ── COLLECT PAYMENT MODAL ──
+     Yeh tab khulta hai jab admin "Collect Due" button click kare
+     Admin payment mode select karta hai aur paid mark karta hai
+-->
+<div id="pay-modal" style="display:none; position:fixed; inset:0;
+     background:rgba(0,0,0,0.5); z-index:1000;
+     align-items:center; justify-content:center;">
+
+    <div style="background:#fff; width:400px; border-radius:16px; padding:30px;
+                box-shadow:0 20px 50px rgba(0,0,0,0.2);">
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+            <h2 style="color:#0f172a; font-size:18px;">💳 Record Payment</h2>
+            <button onclick="document.getElementById('pay-modal').style.display='none'"
+                style="background:none; border:none; font-size:20px; cursor:pointer; color:#64748b;">✕</button>
+        </div>
+
+        <input type="hidden" id="pay-receipt-id">
+
+        <div class="form-group" style="margin-bottom:14px;">
+            <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:4px;">Amount (₹)</label>
+            <input type="number" id="pay-amount" class="search-input" style="width:100%" placeholder="e.g. 5000">
+        </div>
+
+        <div class="form-group" style="margin-bottom:14px;">
+            <label style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:4px;">Payment Mode</label>
+            <select id="pay-mode" class="filter-select" style="width:100%">
+                <option value="Online">Online (UPI)</option>
+                <option value="NetBanking">NetBanking</option>
+                <option value="Cash">Cash</option>
+                <option value="Cheque">Cheque</option>
+            </select>
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:20px;">
+            <button class="btn-primary" style="flex:1;" onclick="submitPayment()">✅ Save Payment</button>
+            <button style="flex:1; padding:11px; background:#f1f5f9; border:none;
+                           border-radius:8px; font-size:14px; font-weight:600;
+                           cursor:pointer; color:#334155;"
+                onclick="document.getElementById('pay-modal').style.display='none'">✖ Cancel</button>
+        </div>
+    </div>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    // API ka base URL — har request iske saath jaati hai
+    const API = 'http://127.0.0.1:8000';
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+    if (hamburger) {
+        hamburger.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); });
+        overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+    }
+
+    // Auth check — agar admin nahi hai toh login page pe bhejo
+    if (!localStorage.getItem('userRole') || localStorage.getItem('userRole') !== 'admin') {
+        window.location.href = '../index.html';
+    }
+
+    // Topbar mein admin ka naam dikhao
+    document.getElementById('topbar-name').textContent = localStorage.getItem('userName') || 'Admin';
+
+    // Logout button
+    document.getElementById('logout-btn').addEventListener('click', e => {
+        e.preventDefault();
+        localStorage.clear();
+        window.location.href = '../index.html';
+    });
+
+    // Saari fees store karne ke liye — filtering ke kaam aata hai
+    let allFees = [];
+
+    // ── FEES TABLE LOAD ──
+    // Backend se saari fees fetch karo aur table mein dikhao
+    async function loadFees() {
+        try {
+            const res  = await fetch(`${API}/fees/`);
+            allFees    = await res.json();
+
+            // Har fee ke saath student ka naam bhi fetch karo
+            const studRes  = await fetch(`${API}/students/`);
+            const students = await studRes.json();
+
+            // Student ID se naam match karo
+            allFees = allFees.map(f => {
+                const student = students.find(s => s.id === f.student_id);
+                return { ...f, student_name: student ? student.full_name : 'Unknown' };
+            });
+
+            renderTable(allFees);
+        } catch(e) {
+            document.getElementById('fees-tbody').innerHTML =
+                '<tr><td colspan="8" style="text-align:center;color:red;">Could not load fees.</td></tr>';
+        }
+    }
+
+    // ── TABLE RENDER ──
+    // Fees ka data table mein rows banao
+    function renderTable(fees) {
+        const tbody = document.getElementById('fees-tbody');
+        if (fees.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;color:#94a3b8;">No fee records found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = fees.map(f => `
+            <tr>
+                <td><strong>#${f.id}</strong></td>
+                <td>${f.student_name}</td>
+                <td>₹${Number(f.amount).toLocaleString('en-IN')}</td>
+                <td>${f.due_date || '-'}</td>
+                <td>${f.paid_date || '-'}</td>
+                <td>${f.payment_method || '-'}</td>
+                <td><span class="badge ${f.status === 'Paid' ? 'badge-resolved' : 'badge-pending'}">${f.status}</span></td>
+                <td>
+                    ${f.status !== 'Paid'
+                        ? `<button class="btn-sm btn-allocate" onclick="openPayModal(${f.id}, ${f.amount})">Collect Due</button>`
+                        : `<span style="font-size:12px;color:#16a34a;">Paid ✅</span>`
+                    }
+                </td>
+            </tr>`).join('');
+    }
+
+    // ── SEARCH & FILTER ──
+    function applyFilters() {
+        const q      = document.getElementById('fee-search').value.toLowerCase();
+        const status = document.getElementById('status-filter').value;
+        renderTable(allFees.filter(f => {
+            const matchQ = f.student_name.toLowerCase().includes(q) || String(f.id).includes(q);
+            const matchS = status === 'all' || f.status === status;
+            return matchQ && matchS;
+        }));
+    }
+    document.getElementById('fee-search').addEventListener('input', applyFilters);
+    document.getElementById('status-filter').addEventListener('change', applyFilters);
+
+    // ── ADD FEE MODAL ──
+    // Students list dropdown mein load karo
+    async function loadStudentsForFee() {
+        const res      = await fetch(`${API}/students/`);
+        const students = await res.json();
+        const select   = document.getElementById('f-student');
+        select.innerHTML = '<option value="">-- Select Student --</option>';
+        students.forEach(s => {
+            select.innerHTML += `<option value="${s.id}">${s.full_name}</option>`;
+        });
+    }
+
+    // Modal open karo
+    function openFeeModal() {
+        document.getElementById('fee-modal').style.display = 'flex';
+        document.getElementById('add-fee-form').reset();
+        document.getElementById('fee-modal-msg').textContent = '';
+        loadStudentsForFee();
+    }
+
+    // Modal band karo
+    function closeFeeModal() {
+        document.getElementById('fee-modal').style.display = 'none';
+    }
+
+    // Add Fee button click pe modal kholo
+    document.getElementById('add-fee-btn').addEventListener('click', openFeeModal);
+
+    // Form submit — backend ko fee data bhejo
+    document.getElementById('add-fee-form').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const msgEl = document.getElementById('fee-modal-msg');
+        msgEl.style.color = '#64748b';
+        msgEl.textContent = 'Saving...';
+
+        const payload = {
+            student_id: parseInt(document.getElementById('f-student').value),
+            amount:     parseFloat(document.getElementById('f-amount').value),
+            due_date:   document.getElementById('f-due-date').value
+        };
+
+        try {
+            const res  = await fetch(`${API}/fees/`, {
+                method:  'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body:    JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                msgEl.style.color = '#16a34a';
+                msgEl.textContent = '✅ Fee added successfully!';
+                setTimeout(() => { closeFeeModal(); loadFees(); }, 800);
+            } else {
+                msgEl.style.color = 'red';
+                msgEl.textContent = data.detail || 'Error!';
+            }
+        } catch(e) {
+            msgEl.style.color = 'red';
+            msgEl.textContent = 'Server se connect nahi ho paya.';
+        }
+    });
+
+    // ── COLLECT PAYMENT MODAL ──
+    function openPayModal(feeId, totalFee) {
+        document.getElementById('pay-receipt-id').value = feeId;
+        document.getElementById('pay-amount').value     = totalFee;
+        document.getElementById('pay-modal').style.display = 'flex';
+    }
+
+    // Payment submit — fee ko Paid mark karo
+    async function submitPayment() {
+        const feeId = document.getElementById('pay-receipt-id').value;
+        const mode  = document.getElementById('pay-mode').value;
+        const fee   = allFees.find(f => f.id == feeId);
+
+        const res = await fetch(`${API}/fees/${feeId}`, {
+            method:  'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({
+                student_id:     fee.student_id,
+                amount:         fee.amount,
+                due_date:       fee.due_date,
+                status:         'Paid',
+                payment_method: mode,
+                paid_date:      new Date().toISOString().split('T')[0]
+            })
+        });
+
+        if (res.ok) {
+            alert('Payment recorded successfully!');
+            document.getElementById('pay-modal').style.display = 'none';
+            loadFees();
+        } else {
+            alert('Error recording payment.');
+        }
+    }
+
+    // Page load hone pe fees fetch karo
+    loadFees();
+</script>
+
+</body>
+</html>

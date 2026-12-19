@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HostelHub - Complaint Management</title>
+    <link rel="stylesheet" href="../css/admin.css">
+</head>
+<body>
+
+<div class="dashboard-layout">
+
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <h2>🏢 HostelHub</h2>
+            <span class="role-badge">Admin Portal</span>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="dashboard.html"  class="nav-item">📊 Dashboard</a>
+            <a href="students.html"   class="nav-item">👥 Students</a>
+            <a href="rooms.html"      class="nav-item">🛏️ Rooms</a>
+            <a href="fees.html"       class="nav-item">💳 Fees &amp; Payments</a>
+            <a href="complaints.html" class="nav-item active">📝 Complaints</a>
+            <a href="../index.html"   class="nav-item logout-item" id="logout-btn">🚪 Logout</a>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div style="display:flex;align-items:center;">
+                <button class="hamburger" id="hamburger-btn">
+                    <span></span><span></span><span></span>
+                </button>
+                <div class="topbar-title">
+                    <h1>Complaint Management</h1>
+                    <p>Review student issues and update resolution status</p>
+                </div>
+            </div>
+            <div class="user-profile">
+                <span class="avatar">👨‍💼</span>
+                <span class="username" id="topbar-name">Admin</span>
+            </div>
+        </header>
+
+        <div class="table-section">
+            <div class="toolbar">
+                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <input type="text" id="complaint-search" class="search-input" placeholder="🔍 Search by name or room...">
+                    <select id="category-filter" class="filter-select">
+                        <option value="all">All Categories</option>
+                        <option value="Electrical">Electrical</option>
+                        <option value="Plumbing">Plumbing</option>
+                        <option value="Internet">Internet</option>
+                        <option value="Cleanliness">Cleanliness</option>
+                        <option value="Furniture">Furniture</option>
+                    </select>
+                    <select id="status-filter" class="filter-select">
+                        <option value="all">All Status</option>
+                        <option value="Pending">Pending</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                    </select>
+                </div>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Ticket ID</th>
+                        <th>Student Name</th>
+                        <th>Roll No</th>
+                        <th>Room No</th>
+                        <th>Category</th>
+                        <th>Title</th>
+                        <th>Date Filed</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="complaints-tbody">
+                    <tr><td colspan="9" style="text-align:center;padding:20px;">Loading...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+</div>
+
+<div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+<script>
+    const API = 'http://127.0.0.1:8000';
+
+    // Hamburger menu
+    const hamburger = document.getElementById('hamburger-btn');
+    const sidebar   = document.querySelector('.sidebar');
+    const overlay   = document.getElementById('sidebar-overlay');
+    if (hamburger) {
+        hamburger.addEventListener('click', () => { sidebar.classList.toggle('open'); overlay.classList.toggle('show'); });
+        overlay.addEventListener('click', () => { sidebar.classList.remove('open'); overlay.classList.remove('show'); });
+    }
+
+    if (!localStorage.getItem('userRole') || localStorage.getItem('userRole') !== 'admin') {
+        window.location.href = '../index.html';
+    }
+    document.getElementById('topbar-name').textContent = localStorage.getItem('userName') || 'Admin';
+
+    document.getElementById('logout-btn').addEventListener('click', e => {
+        e.preventDefault(); localStorage.clear(); window.location.href = '../index.html';
+    });
+
+    let allComplaints = [];
+
+    async function loadComplaints() {
+    try {
+        const res        = await fetch(`${API}/complaints/`);
+        const data       = await res.json();
+        const studRes    = await fetch(`${API}/students/`);
+        const students   = await studRes.json();
+
+        // Student ID se naam match karo
+        allComplaints = data.map(c => {
+            const student = students.find(s => s.id === c.student_id);
+            return { ...c, student_name: student ? student.full_name : 'Unknown' };
+        });
+
+        renderTable(allComplaints);
+    } catch(e) {
+        document.getElementById('complaints-tbody').innerHTML =
+            '<tr><td colspan="9" style="text-align:center;color:red;">Could not load complaints.</td></tr>';
+    }
+}
+
+    function renderTable(complaints) {
+        const tbody = document.getElementById('complaints-tbody');
+        if (complaints.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:20px;">No complaints found.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = complaints.map(c => {
+            const badgeClass = c.status === 'Resolved'    ? 'badge-resolved'
+                             : c.status === 'In Progress' ? 'badge-progress'
+                             : 'badge-pending';
+
+            let actionBtn = '';
+            if (c.status === 'Pending') {
+                actionBtn = `<button class="btn-sm btn-allocate" onclick="updateStatus(${c.id},'In Progress')">▶ Start</button>`;
+            } else if (c.status === 'In Progress') {
+                actionBtn = `<button class="btn-sm btn-allocate" style="background:#16a34a" onclick="updateStatus(${c.id},'Resolved')">✔ Resolve</button>`;
+            } else {
+                actionBtn = `<button class="btn-sm btn-manage" onclick="updateStatus(${c.id},'Pending')">↩ Reopen</button>`;
+            }
+
+            const date = c.created_at ? new Date(c.created_at).toLocaleDateString('en-IN') : '-';
+            return `
+            <tr>
+                <td><strong>#CMP-${c.id}</strong></td>
+                <td>${c.student_name}</td>
+               <td>${c.room_id || '-'}</td>
+               <td>${c.room_id || '-'}</td>
+
+                <td>${c.category}</td>
+                <td>${c.title}</td>
+                <td>${date}</td>
+                <td><span class="badge ${badgeClass}">${c.status}</span></td>
+                <td style="display:flex;gap:6px;">
+                    ${actionBtn}
+                    <button class="btn-sm" style="background:#ef4444;color:#fff;" onclick="deleteComplaint(${c.id})">🗑️</button>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    async function updateStatus(id, newStatus) {
+        const complaint = allComplaints.find(c => c.id === id);
+        if (!complaint) return;
+        const res = await fetch(`${API}/complaints/${id}`, {
+            method:  'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body:    JSON.stringify({
+                student_id:  complaint.student_id,
+                title:       complaint.title,
+                description: complaint.description,
+                category:    complaint.category,
+                status:      newStatus
+            })
+        });
+        if (res.ok) loadComplaints();
+    }
+
+    async function deleteComplaint(id) {
+        if (!confirm('Delete this complaint?')) return;
+        await fetch(`${API}/complaints/${id}`, { method: 'DELETE' });
+        loadComplaints();
+    }
+
+    function applyFilters() {
+        const q        = document.getElementById('complaint-search').value.toLowerCase();
+        const category = document.getElementById('category-filter').value;
+        const status   = document.getElementById('status-filter').value;
+        renderTable(allComplaints.filter(c => {
+            const matchQ = c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q);
+            const matchC = category === 'all' || c.category === category;
+            const matchS = status   === 'all' || c.status   === status;
+            return matchQ && matchC && matchS;
+        }));
+    }
+    document.getElementById('complaint-search').addEventListener('input', applyFilters);
+    document.getElementById('category-filter').addEventListener('change', applyFilters);
+    document.getElementById('status-filter').addEventListener('change', applyFilters);
+
+    loadComplaints();
+</script>
+
+</body>
+</html>

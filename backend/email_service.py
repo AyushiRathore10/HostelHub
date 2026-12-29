@@ -12,8 +12,8 @@ EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD")
 
 def send_welcome_email(to_email: str, full_name: str, username: str, password: str):
     """
-    Naye student ko welcome email bhejta hai
-    Registration ke baad call hota hai yeh function
+    Sends a welcome email to a newly registered student.
+    Called automatically after successful registration.
     """
     try:
         subject = "Welcome to HostelHub! Your account has been created."
@@ -59,7 +59,7 @@ def send_welcome_email(to_email: str, full_name: str, username: str, password: s
 
         msg.attach(MIMEText(body, "html"))
 
-        # Gmail SMTP server se connect karke email bhejo
+        # Connect to Gmail SMTP server and send email
         with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
             smtp.login(EMAIL_ADDRESS, EMAIL_PASSWORD)
             smtp.sendmail(EMAIL_ADDRESS, to_email, msg.as_string())
@@ -68,6 +68,6 @@ def send_welcome_email(to_email: str, full_name: str, username: str, password: s
         return True
 
     except Exception as e:
-        # Email fail hone pe bhi registration nahi rukegi
+        # Email failure should not block registration
         print(f"Email sending failed: {e}")
         return False

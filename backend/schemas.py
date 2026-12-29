@@ -1,4 +1,3 @@
-# Pydantic se BaseModel import karo — yeh validation tool hai
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 from datetime import date, datetime
@@ -7,18 +6,15 @@ from datetime import date, datetime
 # USER SCHEMAS
 # ─────────────────────────────────────
 
-# Login ke waqt kya data aayega
 class UserLogin(BaseModel):
     username: str
     password: str
 
-# Naya user banate waqt kya data chahiye
 class UserCreate(BaseModel):
     username: str
     password: str
     role: str
 
-# User ka response — password kabhi wapas mat bhejo!
 class UserResponse(BaseModel):
     id: int
     username: str
@@ -32,7 +28,6 @@ class UserResponse(BaseModel):
 # STUDENT SCHEMAS
 # ─────────────────────────────────────
 
-# Naya student banate waqt
 class StudentCreate(BaseModel):
     full_name: str
     email: EmailStr
@@ -40,7 +35,6 @@ class StudentCreate(BaseModel):
     address: Optional[str] = None
     joining_date: Optional[date] = None
 
-# Student ka response
 class StudentResponse(BaseModel):
     id: int
     user_id: int
@@ -59,7 +53,6 @@ class StudentResponse(BaseModel):
 # ROOM SCHEMAS
 # ─────────────────────────────────────
 
-# Naya room banate waqt
 class RoomCreate(BaseModel):
     room_number: str
     room_type: str
@@ -67,7 +60,6 @@ class RoomCreate(BaseModel):
     capacity: int
     price: float
 
-# Room ka response
 class RoomResponse(BaseModel):
     id: int
     room_number: str
@@ -86,16 +78,14 @@ class RoomResponse(BaseModel):
 # FEE SCHEMAS
 # ─────────────────────────────────────
 
-# Nayi fee banate waqt
 class FeeCreate(BaseModel):
     student_id: int
     amount: float
     due_date: date
-    status: Optional[str] = "Pending"
+    status: Optional[str] = "Unpaid"
     payment_method: Optional[str] = None
     paid_date: Optional[date] = None
 
-# Fee ka response
 class FeeResponse(BaseModel):
     id: int
     student_id: int
@@ -113,7 +103,6 @@ class FeeResponse(BaseModel):
 # COMPLAINT SCHEMAS
 # ─────────────────────────────────────
 
-# Nayi complaint banate waqt
 class ComplaintCreate(BaseModel):
     student_id: int
     title: str
@@ -121,7 +110,6 @@ class ComplaintCreate(BaseModel):
     category: str
     status: Optional[str] = "Pending"
 
-# Complaint ka response
 class ComplaintResponse(BaseModel):
     id: int
     student_id: int
@@ -136,7 +124,7 @@ class ComplaintResponse(BaseModel):
         from_attributes = True
 
 # ─────────────────────────────────────
-# TOKEN SCHEMA — Login ke baad JWT token
+# TOKEN SCHEMA
 # ─────────────────────────────────────
 
 class Token(BaseModel):

@@ -4,22 +4,22 @@ from sqlalchemy.orm import sessionmaker
 from dotenv import load_dotenv
 import os
 
-# .env file se password padho
+# Load environment variables from .env file
 load_dotenv()
 
-# Database ka address
+# Database connection URL
 DATABASE_URL = f"mysql+pymysql://root:{os.getenv('DB_PASSWORD')}@localhost/hosteldata"
 
-# Engine banao
+# Create database engine
 engine = create_engine(DATABASE_URL)
 
-# Session banao
+# Create session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Base class
+# Base class for all models
 Base = declarative_base()
 
-# Har API call ke liye database connection
+# Dependency — get database session for each request
 def get_db():
     db = SessionLocal()
     try:
